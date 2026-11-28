@@ -1,3 +1,9 @@
+## [1.0.0-dev.6](https://github.com/jkubaa/Glassworks/compare/v1.0.0-dev.5...v1.0.0-dev.6) (2026-11-28)
+
+### ✨ New Features
+
+* **App name and icon:** Rename the app and pick an inverted, aurora or frosted icon ([1d4e4db](https://github.com/jkubaa/Glassworks/commit/1d4e4dbddec8989bbcf379e3d937edbf652aa07f))
+
 ## [1.0.0-dev.5](https://github.com/jkubaa/Glassworks/compare/v1.0.0-dev.4...v1.0.0-dev.5) (2026-11-26)
 
 ### ✨ New Features

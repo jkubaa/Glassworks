@@ -1,7 +1,34 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
-  "version": "1.0.0-dev.5",
+  "version": "1.0.0-dev.6",
   "patches": [
+    {
+      "name": "App name and icon",
+      "description": "Lets you rename TIDAL to Glassworks or TIDAL Glassworks and pick an inverted, aurora or frosted app icon, in Settings > Glassworks > General.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.aspiro.tidal",
+          "name": "TIDAL",
+          "description": null,
+          "apkFileType": "APKM",
+          "appIconColor": "#000000",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "2.221.0",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
     {
       "name": "Last.fm scrobbling",
       "description": "Scrobbles the tracks you play to Last.fm and shows what is playing on your profile. Log in with your Last.fm account in Settings > Glassworks > Last.fm.",
