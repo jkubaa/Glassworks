@@ -50,6 +50,10 @@ public final class SettingsHook {
         GlassworksSettings.init(activity);
         currentActivity = new WeakReference<>(activity);
 
+        if (Features.appBranding()) {
+            AppBranding.ensureLauncherEntry(activity);
+        }
+
         if (!lifecycleCallbacksRegistered) {
             lifecycleCallbacksRegistered = true;
             activity.getApplication().registerActivityLifecycleCallbacks(new ActivityTracker());

@@ -20,4 +20,9 @@ public final class Features {
     public static boolean lastFm() {
         return false;
     }
+
+    /** Replaced by the "App name and icon" patch. */
+    public static boolean appBranding() {
+        return false;
+    }
 }

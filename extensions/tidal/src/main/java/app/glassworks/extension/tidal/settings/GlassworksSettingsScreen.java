@@ -161,6 +161,10 @@ final class GlassworksSettingsScreen {
 
     /** Main page: one row per category. Add a row here for each new patch area. */
     private void buildMain() {
+        if (Features.appBranding()) {
+            categoryRow("General", null, () -> openPage("General", GlassworksSettingsScreen::buildGeneral));
+        }
+
         if (Features.navigationBar()) {
             categoryRow("Navigation bar", null, () -> openPage("Navigation bar", GlassworksSettingsScreen::buildNavigationBar));
         }
@@ -177,6 +181,22 @@ final class GlassworksSettingsScreen {
             }, () -> openPage("Last.fm", GlassworksSettingsScreen::buildLastFm));
         }
 
+    }
+
+    private void buildGeneral() {
+        section("App");
+
+        choiceRow("App name", AppBranding.NAME_LABELS,
+                () -> AppBranding.getNameIndex(activity),
+                index -> AppBranding.setName(activity, index),
+                null);
+
+        choiceRow("App icon", AppBranding.ICON_LABELS,
+                () -> AppBranding.getIconIndex(activity),
+                index -> AppBranding.setIcon(activity, index),
+                null);
+        note("Changes the name and icon in your app drawer. It can take a few seconds to show. "
+                + "Some launchers remove the icon from the home screen; add it again from the app drawer.");
     }
 
     private void buildNavigationBar() {

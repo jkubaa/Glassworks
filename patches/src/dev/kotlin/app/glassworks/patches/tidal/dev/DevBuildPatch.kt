@@ -1,5 +1,6 @@
 package app.glassworks.patches.tidal.dev
 
+import app.glassworks.patches.tidal.branding.appBrandingResourcePatch
 import app.glassworks.patches.tidal.shared.Constants.COMPATIBILITY_TIDAL
 import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
@@ -41,6 +42,9 @@ internal object TidalAppOnCreateFingerprint : Fingerprint(
 )
 
 private val devManifestPatch = resourcePatch {
+    // Runs after the launcher entries are added, so they get the dev label too.
+    dependsOn(appBrandingResourcePatch)
+
     execute {
         // The adaptive icon's background layer: a single black 108x108 square path.
         document("res/drawable/icon_background.xml").use { dom ->
@@ -88,18 +92,27 @@ private val devManifestPatch = resourcePatch {
             // A different name in the launcher, so the two apps can be told apart.
             val application = dom.getElementsByTagName("application").item(0) as Element
             application.setAttributeNS(ANDROID_NS, "android:label", DEV_LABEL)
-            val activities = dom.getElementsByTagName("activity")
-            for (i in 0 until activities.length) {
-                val activity = activities.item(i) as Element
-                if (activity.hasAttributeNS(ANDROID_NS, "label") &&
-                    activity.getElementsByTagName("category").let { categories ->
-                        (0 until categories.length).any {
-                            (categories.item(it) as Element).getAttributeNS(ANDROID_NS, "name") ==
-                                "android.intent.category.LAUNCHER"
+            // Includes the launcher entries added by "App name and icon" (it runs first, see
+            // dependsOn below): "Glassworks" becomes "Glassworks Dev".
+            for (tag in listOf("activity", "activity-alias")) {
+                val activities = dom.getElementsByTagName(tag)
+                for (i in 0 until activities.length) {
+                    val activity = activities.item(i) as Element
+                    val label = activity.getAttributeNS(ANDROID_NS, "label")
+                    if (label.isNotEmpty() &&
+                        activity.getElementsByTagName("category").let { categories ->
+                            (0 until categories.length).any {
+                                (categories.item(it) as Element).getAttributeNS(ANDROID_NS, "name") ==
+                                    "android.intent.category.LAUNCHER"
+                            }
                         }
+                    ) {
+                        activity.setAttributeNS(
+                            ANDROID_NS,
+                            "android:label",
+                            if (label.startsWith("@")) DEV_LABEL else "$label Dev",
+                        )
                     }
-                ) {
-                    activity.setAttributeNS(ANDROID_NS, "android:label", DEV_LABEL)
                 }
             }
         }
