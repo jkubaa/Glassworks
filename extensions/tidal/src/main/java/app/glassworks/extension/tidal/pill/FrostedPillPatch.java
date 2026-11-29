@@ -334,6 +334,16 @@ public final class FrostedPillPatch {
         return AlphaKt.alpha(shrunk, alpha).then(padded);
     }
 
+    /** {@code modifier.padding(horizontal, vertical)} in dp, for other Glassworks hooks. */
+    public static Modifier padding(Modifier modifier, float horizontalDp, float verticalDp) {
+        return ComposeCompat.paddingExact(modifier, horizontalDp, verticalDp, horizontalDp, verticalDp);
+    }
+
+    /** {@code modifier.offset(x, y)} in dp, for other Glassworks hooks. */
+    public static Modifier offset(Modifier modifier, float xDp, float yDp) {
+        return ComposeCompat.offset(modifier, xDp, yDp);
+    }
+
     /** Replaces the mini player title's {@code basicMarquee()}, adding the edge fades. */
     public static Modifier miniPlayerTitleMarquee(Modifier modifier, int iterations, int animationMode,
                                                   int repeatDelay, int initialDelay, Object spacing,

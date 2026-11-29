@@ -169,6 +169,10 @@ final class GlassworksSettingsScreen {
             categoryRow("Navigation bar", null, () -> openPage("Navigation bar", GlassworksSettingsScreen::buildNavigationBar));
         }
 
+        if (Features.artistPage()) {
+            categoryRow("Artist pages", null, () -> openPage("Artist pages", GlassworksSettingsScreen::buildArtistPages));
+        }
+
         if (Features.lastFm()) {
             categoryRow("Last.fm", () -> {
                 if (!LastFmSettings.isLoggedIn()) {
@@ -181,11 +185,31 @@ final class GlassworksSettingsScreen {
             }, () -> openPage("Last.fm", GlassworksSettingsScreen::buildLastFm));
         }
 
-        if (Features.navigationBar()) {
+        if (Features.navigationBar() || Features.artistPage()) {
             section("");
             categoryRow("Reset appearance", null,
                     () -> openPage("Reset appearance", GlassworksSettingsScreen::buildResetAppearance));
         }
+    }
+
+    private void buildArtistPages() {
+        restartOnChange = true;
+        section("Header");
+
+        switchRow("Glassworks header",
+                "Centres the name, buttons and tabs, with Play in the middle, glass buttons and the tabs as chips. "
+                        + "Artists without a page color of their own get one from their photo.",
+                GlassworksSettings::isArtistHeaderStyled,
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_ARTIST_HEADER, value),
+                null);
+
+        switchRow("Show tabs",
+                "TIDAL's All, Music and About tabs. Without them the page shows everything.",
+                GlassworksSettings::isArtistTabsShown,
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_ARTIST_TABS, value),
+                null);
+
+        footer("Changes apply when you leave Glassworks.");
     }
 
     private void buildResetAppearance() {
@@ -193,11 +217,11 @@ final class GlassworksSettingsScreen {
         section("Start from");
 
         actionRow("Glassworks look",
-                "Recommended. Liquid glass pills that collapse as you scroll.",
+                "Recommended. Liquid glass pills that collapse as you scroll, and centred artist pages.",
                 () -> confirmLook(GlassworksSettings.LOOK_GLASSWORKS, "Glassworks look"), null);
 
         actionRow("Original TIDAL look",
-                "TIDAL's own navigation bar, without Glassworks styling.",
+                "TIDAL's own navigation bar and artist pages, without Glassworks styling.",
                 () -> confirmLook(GlassworksSettings.LOOK_TIDAL, "Original TIDAL look"), null);
 
         note("Your tabs and their order, Last.fm, and the app name and icon stay as they are. "
