@@ -22,9 +22,10 @@ public final class GlassworksSettings {
     public static final boolean DEFAULT_SINGLE_PILL = false;
     public static final int DEFAULT_PILL_GAP_DP = 10;
     public static final int DEFAULT_ROUNDNESS_PERCENT = 100;
-    public static final int DEFAULT_SIDE_MARGIN_DP = 6;
+    public static final int DEFAULT_SIDE_MARGIN_DP = 12;
     public static final boolean DEFAULT_COMPACT_MINI_PLAYER = true;
     public static final boolean DEFAULT_PLAY_BUTTON_CIRCLE = false;
+    public static final boolean DEFAULT_COLLAPSE_ON_SCROLL = true;
     public static final int DEFAULT_LIFT_DP = 0;
     public static final int DEFAULT_TINT_COLOR = 0;
     public static final int DEFAULT_TINT_PERCENT = 55;
@@ -91,12 +92,14 @@ public final class GlassworksSettings {
     static final String KEY_ARTWORK_SHAPE = "artwork_shape";
     static final String KEY_COMPACT_MINI_PLAYER = "compact_mini_player";
     static final String KEY_PLAY_BUTTON_CIRCLE = "play_button_circle";
+    static final String KEY_COLLAPSE_ON_SCROLL = "collapse_on_scroll";
 
     private static final String[] NAVIGATION_BAR_KEYS = {
             KEY_PILL_BAR, KEY_SINGLE_PILL, KEY_PILL_GAP_DP, KEY_ROUNDNESS_PERCENT, KEY_SIDE_MARGIN_DP,
             KEY_LIFT_DP, KEY_TINT_COLOR, KEY_TINT_PERCENT, KEY_BLUR_DP, KEY_SATURATION_PERCENT,
             KEY_EDGE_HIGHLIGHT, KEY_SEPARATE_TAB, KEY_TAB_ORDER, KEY_GLASS_STYLE, KEY_SHADOW_PERCENT,
             KEY_ARTWORK_SHAPE, KEY_COMPACT_MINI_PLAYER, KEY_PLAY_BUTTON_CIRCLE,
+            KEY_COLLAPSE_ON_SCROLL,
     };
 
     private static volatile SharedPreferences preferences;
@@ -173,6 +176,14 @@ public final class GlassworksSettings {
     /** Whether the mini player uses smaller artwork and padding, about 52dp tall instead of 64dp. */
     public static boolean isCompactMiniPlayer() {
         return getBoolean(KEY_COMPACT_MINI_PLAYER, DEFAULT_COMPACT_MINI_PLAYER);
+    }
+
+    /**
+     * Whether scrolling down collapses the two pills into one row: the selected tab in a circle,
+     * the mini player, and the separate tab. Scrolling up expands them again.
+     */
+    public static boolean isCollapseOnScroll() {
+        return isTwoPills() && getBoolean(KEY_COLLAPSE_ON_SCROLL, DEFAULT_COLLAPSE_ON_SCROLL);
     }
 
     /** Whether the mini player's play/pause button keeps TIDAL's white circle. */

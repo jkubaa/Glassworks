@@ -233,6 +233,14 @@ final class GlassworksSettingsScreen {
                 value -> GlassworksSettings.putInt(GlassworksSettings.KEY_PILL_GAP_DP, value),
                 twoPills);
 
+        switchRow("Collapse on scroll",
+                "Scrolling down shrinks the tabs to the selected one and moves the mini player "
+                        + "between it and the separate tab. Scrolling up brings them back.",
+                () -> GlassworksSettings.getBoolean(GlassworksSettings.KEY_COLLAPSE_ON_SCROLL,
+                        GlassworksSettings.DEFAULT_COLLAPSE_ON_SCROLL),
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_COLLAPSE_ON_SCROLL, value),
+                twoPills);
+
         section("Shape and size");
 
         sliderRow("Corner roundness", "%", 0, 100,

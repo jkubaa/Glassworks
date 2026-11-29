@@ -24,12 +24,16 @@ private const val TAB_BAR_HOOK = "Lapp/glassworks/extension/tidal/pill/TabBarHoo
 private const val MODIFIER = "Landroidx/compose/ui/Modifier;"
 private const val SHAPE = "Landroidx/compose/ui/graphics/Shape;"
 private const val WRAP_MODIFIER = "($MODIFIER)$MODIFIER"
+private const val MARKET_ICON_BUTTON = "Lcom/squareup/ui/market/components/MarketIconButtonKt;"
+private const val POINTER_INPUT_KT = "Landroidx/compose/ui/input/pointer/SuspendingPointerInputFilterKt;"
+private const val POINTER_INPUT_HANDLER = "Landroidx/compose/ui/input/pointer/PointerInputEventHandler;"
 
 @Suppress("unused")
 val pillNavigationBarPatch = bytecodePatch(
     name = "Pill navigation bar",
     description = "Replaces the bottom bar with floating glass pills for the mini player and the tabs, " +
-        "with the screen content blurred behind them. Style them in Settings > Glassworks: frosted or " +
+        "with the screen content blurred behind them, collapsing into one row as you scroll. " +
+        "Style them in Settings > Glassworks: frosted or " +
         "liquid glass, one or two pills, their shape, size and tint (including one from the album art), " +
         "a compact mini player, and hidden, reordered or separate tabs.",
     default = true,
@@ -60,6 +64,26 @@ val pillNavigationBarPatch = bytecodePatch(
                 """,
             )
 
+            // The card's pointerInput, which takes every touch on the card. The collapsing bar
+            // moves the mini player out of its slot, so the extension can drop it.
+            val pointerInputIndex = method.instructions.withIndex().indexOfFirst { (index, instruction) ->
+                if (index <= matches[3].index || index >= animatedVisibilityIndex) return@indexOfFirst false
+                if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
+                    return@indexOfFirst false
+                }
+                val reference = (instruction as ReferenceInstruction).reference as MethodReference
+                reference.definingClass == POINTER_INPUT_KT && reference.name == "pointerInput" &&
+                    reference.parameterTypes.map { type -> type.toString() } ==
+                    listOf(MODIFIER, "Ljava/lang/Object;", POINTER_INPUT_HANDLER)
+            }
+            if (pointerInputIndex < 0) {
+                throw PatchException("No card pointerInput in the AppScaffold composable")
+            }
+            method.redirectStaticCall(
+                pointerInputIndex,
+                "$EXTENSION_CLASS->cardPointerInput(${MODIFIER}Ljava/lang/Object;$POINTER_INPUT_HANDLER)$MODIFIER",
+            )
+
             // The shared card's clip, solid background, and the gradient behind it. With the pill
             // bar enabled these are skipped; with it disabled they do what TIDAL's code did.
             method.redirectStaticCall(
@@ -75,6 +99,26 @@ val pillNavigationBarPatch = bytecodePatch(
                 "$EXTENSION_CLASS->cardBrushBackground(${MODIFIER}Landroidx/compose/ui/graphics/Brush;" +
                     "${SHAPE}FILjava/lang/Object;)$MODIFIER",
             )
+
+            // TIDAL's horizontal paddings around the bar, the mini player and the tab bar. With
+            // two pills the side margins setting replaces them. Redirects keep indices.
+            val scaffoldPaddings = method.instructions.withIndex().filter { (_, instruction) ->
+                if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
+                    return@filter false
+                }
+                val reference = (instruction as ReferenceInstruction).reference as MethodReference
+                reference.definingClass == "Landroidx/compose/foundation/layout/PaddingKt;" &&
+                    reference.name == "padding-VpY3zN4\$default"
+            }.map { (index, _) -> index }
+            if (scaffoldPaddings.isEmpty()) {
+                throw PatchException("No horizontal padding in the AppScaffold composable")
+            }
+            scaffoldPaddings.forEach { index ->
+                method.redirectStaticCall(
+                    index,
+                    "$EXTENSION_CLASS->scaffoldPadding(${MODIFIER}FFILjava/lang/Object;)$MODIFIER",
+                )
+            }
         }
 
         NavigationBarFeatureFingerprint.method.returnEarly(true)
@@ -134,16 +178,43 @@ val pillNavigationBarPatch = bytecodePatch(
                 method.redirectStaticCall(index, "$EXTENSION_CLASS->miniPlayerSize(${MODIFIER}F)$MODIFIER")
             }
 
-            // The title and artist column's padding (closer to the play button), and their
-            // marquees (edge fades while the text scrolls). The title's marquee comes first.
-            method.instructions.withIndex().filter { (_, instruction) ->
+            // The title and artist column's padding (closer to the play button), the next
+            // button's padding (hidden while the bar collapses), and the marquees (edge fades
+            // while the text scrolls). The title's marquee comes first.
+            val paddingDefaultCalls = method.instructions.withIndex().filter { (_, instruction) ->
                 if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
                     return@filter false
                 }
                 val reference = (instruction as ReferenceInstruction).reference as MethodReference
                 reference.definingClass == "Landroidx/compose/foundation/layout/PaddingKt;" &&
                     reference.name == "padding-qDBjuR0\$default"
-            }.forEach { (index, _) ->
+            }
+
+            // The next button's modifier is passed as "static" in its $changed flags (TIDAL built
+            // it from constants), so the button would never pick up a new one. Clear the flags of
+            // that call (the 12th argument), so the button compares its arguments again. The
+            // next button is the icon button after the last padding call. Done before the
+            // padding redirects; it inserts one instruction after them, so their indices stay.
+            val lastPadding = paddingDefaultCalls.lastOrNull()?.index
+                ?: throw PatchException("No padding call in the MiniPlayer composable")
+            val nextButtonIndex = method.instructions.withIndex().indexOfFirst { (index, instruction) ->
+                if (index <= lastPadding) return@indexOfFirst false
+                if (instruction.opcode != Opcode.INVOKE_STATIC && instruction.opcode != Opcode.INVOKE_STATIC_RANGE) {
+                    return@indexOfFirst false
+                }
+                val reference = (instruction as ReferenceInstruction).reference as MethodReference
+                reference.definingClass == MARKET_ICON_BUTTON && reference.parameterTypes.size == 13
+            }
+            if (nextButtonIndex < 0) {
+                throw PatchException("No next button in the MiniPlayer composable")
+            }
+            val changedRegister = method.argumentRegister(nextButtonIndex, argumentIndex = 11)
+            method.insertBeforeKeepingLabels(
+                nextButtonIndex,
+                "const/16 v$changedRegister, 0x0",
+            )
+
+            paddingDefaultCalls.forEach { (index, _) ->
                 method.redirectStaticCall(
                     index,
                     "$EXTENSION_CLASS->miniPlayerPaddingDefault(${MODIFIER}FFFFILjava/lang/Object;)$MODIFIER",
@@ -263,13 +334,22 @@ val pillNavigationBarPatch = bytecodePatch(
 
             itemCalls.forEach { index ->
                 val itemRegister = argumentRegister(index, argumentIndex = 0)
+                val clickRegister = argumentRegister(index, argumentIndex = 2)
                 val itemModifierRegister = argumentRegister(index, argumentIndex = 3)
+                // The click lambda's type (TIDAL's renamed Function0), for the cast back.
+                val clickType = ((getInstruction(index) as ReferenceInstruction).reference as MethodReference)
+                    .parameterTypes[2].toString()
+                // The click is wrapped so that, while the bar is collapsed, tapping the tab in the
+                // circle at the start expands the bar instead.
                 insertBeforeKeepingLabels(
                     index,
                     """
                         invoke-static/range { v$itemRegister .. v$itemRegister }, $TAB_BAR_HOOK->setCurrentItem(Ljava/lang/Object;)V
                         invoke-static/range { v$itemModifierRegister .. v$itemModifierRegister }, $TAB_BAR_HOOK->itemModifier$WRAP_MODIFIER
                         move-result-object v$itemModifierRegister
+                        invoke-static/range { v$clickRegister .. v$clickRegister }, $TAB_BAR_HOOK->itemClick(Ljava/lang/Object;)Ljava/lang/Object;
+                        move-result-object v$clickRegister
+                        check-cast v$clickRegister, $clickType
                     """,
                 )
             }
@@ -281,6 +361,19 @@ val pillNavigationBarPatch = bytecodePatch(
                 """
                     invoke-static/range { v$modifierRegister .. v$modifierRegister }, $EXTENSION_CLASS->tabBarModifier$WRAP_MODIFIER
                     move-result-object v$modifierRegister
+                """,
+            )
+
+            // Pass the selected index (1st parameter) and the tab items (4th) to the extension,
+            // which lays the tabs out while the bar collapses. The parameters are all single-width,
+            // so the 1st is 6 registers from the end. At the start no local register is in use.
+            val firstParameter = implementation!!.registerCount - 6
+            addInstructions(
+                0,
+                """
+                    move/from16 v0, v$firstParameter
+                    move-object/from16 v1, v${firstParameter + 3}
+                    invoke-static { v0, v1 }, $TAB_BAR_HOOK->beginRow(ILjava/util/List;)V
                 """,
             )
         }

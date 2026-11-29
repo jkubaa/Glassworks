@@ -155,6 +155,12 @@ final class ComposeCompat {
         return invoke(method, modifier, modifier, widthDp);
     }
 
+    /** {@code modifier.widthIn(minDp.dp, maxDp.dp)}. */
+    static Modifier widthIn(Modifier modifier, float minDp, float maxDp) {
+        Method method = find(SIZE_KT, "widthIn-VpY3zN4", Modifier.class, float.class, float.class);
+        return invoke(method, modifier, modifier, minDp, maxDp);
+    }
+
     /** {@code RoundedCornerShape(percent)} (50 is a circle), or null if it cannot be created. */
     static Shape roundedCornerShapePercent(int percent) {
         Method method = find(SHAPE_KT, "RoundedCornerShape", int.class);

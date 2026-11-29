@@ -1,9 +1,13 @@
 package app.glassworks.extension.tidal.pill;
 
+import androidx.compose.ui.CombinedModifier;
 import androidx.compose.ui.Modifier;
+import androidx.compose.ui.draw.AlphaKt;
 import androidx.compose.ui.draw.ClipKt;
 import androidx.compose.ui.graphics.Brush;
 import androidx.compose.ui.graphics.Shape;
+import androidx.compose.ui.input.pointer.PointerInputEventHandler;
+import androidx.compose.ui.input.pointer.SuspendingPointerInputFilterKt;
 
 import java.util.Collections;
 import java.util.Set;
@@ -41,6 +45,16 @@ public final class FrostedPillPatch {
      */
     private static final float COMPACT_ROW_PADDING_DP = 4f;
 
+    /** TIDAL's start padding of the mini player's next button, in dp (its only other padding). */
+    private static final float NEXT_BUTTON_START_DP = 8f;
+    /**
+     * At least the next button's width with its padding, in dp. While the bar collapses, the
+     * button's maximum width shrinks from this to 0, so it starts shrinking without a jump.
+     */
+    private static final float NEXT_BUTTON_MAX_DP = 56f;
+    /** Progress by which the next button has faded out. */
+    private static final float NEXT_BUTTON_FADE_END = 0.4f;
+
     /** TIDAL's padding of the mini player's title and artist column, in dp. */
     private static final float TEXT_START_DP = 12f;
     private static final float TEXT_END_DP = 16f;
@@ -64,7 +78,7 @@ public final class FrostedPillPatch {
      * Injected at the start of the TabBar row composable, wrapping its {@code modifier} parameter.
      */
     public static Modifier tabBarModifier(Modifier modifier) {
-        if (!GlassworksSettings.isTwoPills() || modifier == null || WRAPPED.contains(modifier)) {
+        if (!GlassworksSettings.isTwoPills() || modifier == null || isWrapped(modifier)) {
             return modifier;
         }
         int side = GlassworksSettings.getSideMarginDp();
@@ -77,17 +91,64 @@ public final class FrostedPillPatch {
      * modifier. The gap is padding below the pill, so it only exists while the mini player shows.
      */
     public static Modifier miniPlayerModifier(Modifier modifier) {
-        if (!GlassworksSettings.isTwoPills() || modifier == null || WRAPPED.contains(modifier)) {
+        if (!GlassworksSettings.isTwoPills() || modifier == null || isWrapped(modifier)) {
             return modifier;
         }
-        int side = GlassworksSettings.getSideMarginDp();
-        Modifier withGap = ComposeCompat.padding(modifier, side, 0f, side, GlassworksSettings.getPillGapDp());
+        float side = GlassworksSettings.getSideMarginDp();
+        float gap = GlassworksSettings.getPillGapDp();
+        float start = side;
+        float end = side;
+        float shiftDown = 0f;
+
+        // Reading the progress makes AppScaffold recompose on every frame of the animation.
+        float progress = CollapseController.progress();
+        if (progress > 0f && CollapseController.hasMiniGeometry()) {
+            // Collapsed, the pill sits in the tab bar's row, between the selected tab's circle
+            // and the separate tab. The whole slot moves (not only the drawing), so taps follow.
+            start += progress * CollapseController.miniExtraStartDp(gap);
+            end += progress * CollapseController.miniExtraEndDp(gap, TabBarHook.isSplitActive());
+            shiftDown = progress * CollapseController.miniShiftDownDp();
+        }
+
+        Modifier moved = shiftDown != 0f
+                ? ComposeCompat.offset(Modifier.Companion, 0f, shiftDown).then(modifier)
+                : modifier;
+        Modifier withGap = ComposeCompat.paddingExact(moved, start, 0f, end, gap);
         Modifier pill = withGap.then(FrostedPillElement.MINI_PLAYER);
         if (isCompactMiniPlayer()) {
             // The compact row has even padding, so it needs no centering.
             return remember(pill);
         }
         return remember(ComposeCompat.offset(pill, 0f, MINI_PLAYER_CENTERING_DP));
+    }
+
+    /**
+     * Replaces {@code Modifier.padding(horizontal, vertical)} calls in AppScaffold: the 8dp (16dp
+     * without a mini player) around the whole bar, and the 8-9dp around the mini player and the tab
+     * bar. With two pills they are dropped, so the side margins setting is the distance from the
+     * screen edge and the pills are as wide as Apple's tab bar.
+     */
+    public static Modifier scaffoldPadding(Modifier modifier, float horizontal, float vertical,
+                                           int defaults, Object unused) {
+        if (GlassworksSettings.isTwoPills()) {
+            return vertical > 0f ? ComposeCompat.paddingExact(modifier, 0f, vertical, 0f, vertical) : modifier;
+        }
+        // Unset arguments are 0 in TIDAL's calls, so this is the same as the original.
+        return ComposeCompat.paddingExact(modifier, horizontal, vertical, horizontal, vertical);
+    }
+
+    /**
+     * Replaces {@code Modifier.pointerInput(key, handler)} of the shared card, whose handler takes
+     * every touch on the card so it does not reach the content behind. With the collapsing bar,
+     * the card keeps its height while the mini player moves down into the tab bar's row, so the
+     * card would block a strip of content above the pills. The pills handle their own taps, so the
+     * card's handler is dropped and touches outside the pills reach the content.
+     */
+    public static Modifier cardPointerInput(Modifier modifier, Object key, PointerInputEventHandler handler) {
+        if (GlassworksSettings.isCollapseOnScroll()) {
+            return modifier;
+        }
+        return SuspendingPointerInputFilterKt.pointerInput(modifier, key, handler);
     }
 
     /**
@@ -247,12 +308,30 @@ public final class FrostedPillPatch {
      */
     public static Modifier miniPlayerPaddingDefault(Modifier modifier, float start, float top, float end,
                                                     float bottom, int defaults, Object unused) {
+        if (start == NEXT_BUTTON_START_DP && top == 0f && end == 0f && bottom == 0f) {
+            return nextButton(ComposeCompat.paddingExact(modifier, start, top, end, bottom));
+        }
         if (GlassworksSettings.isPillBarEnabled() && start == TEXT_START_DP && end == TEXT_END_DP) {
             start = TEXT_START_DP - MarqueeFade.START_INSET_DP;
             end = COMPACT_TEXT_END_DP;
         }
         // Unset arguments are 0 in TIDAL's calls, so passing all four gives the same result.
         return ComposeCompat.paddingExact(modifier, start, top, end, bottom);
+    }
+
+    /**
+     * The next button's modifier. While the bar collapses, the button fades out and shrinks to
+     * nothing, so the title and artist keep room in the narrower pill, as in Apple's tab bar.
+     * Reading the progress makes the mini player recompose on every frame of the animation.
+     */
+    private static Modifier nextButton(Modifier padded) {
+        float progress = CollapseController.progress();
+        if (progress <= 0f) {
+            return padded;
+        }
+        float alpha = Math.max(0f, 1f - progress / NEXT_BUTTON_FADE_END);
+        Modifier shrunk = ComposeCompat.widthIn(Modifier.Companion, 0f, NEXT_BUTTON_MAX_DP * (1f - progress));
+        return AlphaKt.alpha(shrunk, alpha).then(padded);
     }
 
     /** Replaces the mini player title's {@code basicMarquee()}, adding the edge fades. */
@@ -293,6 +372,54 @@ public final class FrostedPillPatch {
     /** Corner radius of the one-pill card, in dp. */
     static float getCardRadiusDp() {
         return CARD_MAX_RADIUS_DP * GlassworksSettings.getRoundnessPercent() / 100f;
+    }
+
+    /**
+     * Whether {@code modifier} already has one of the pills, so it must not be wrapped again.
+     * Checks the modifiers returned before and, in case one was not seen (a recomposition passed a
+     * copy or a chain built on it), looks for a pill element inside the modifier chain itself.
+     */
+    private static boolean isWrapped(Modifier modifier) {
+        if (WRAPPED.contains(modifier)) {
+            return true;
+        }
+        java.util.ArrayDeque<Modifier> pending = new java.util.ArrayDeque<>();
+        pending.push(modifier);
+        int visited = 0;
+        while (!pending.isEmpty() && visited++ < 256) {
+            Modifier current = pending.pop();
+            if (current instanceof FrostedPillElement) {
+                return true;
+            }
+            if (current instanceof CombinedModifier) {
+                Modifier[] parts = combinedParts((CombinedModifier) current);
+                if (parts == null) {
+                    return false;
+                }
+                pending.push(parts[0]);
+                pending.push(parts[1]);
+            }
+        }
+        return false;
+    }
+
+    private static java.lang.reflect.Field combinedOuter;
+    private static java.lang.reflect.Field combinedInner;
+
+    /** The outer and inner modifiers of a {@code CombinedModifier}, or null if they cannot be read. */
+    private static synchronized Modifier[] combinedParts(CombinedModifier combined) {
+        try {
+            if (combinedOuter == null) {
+                combinedOuter = CombinedModifier.class.getDeclaredField("outer");
+                combinedOuter.setAccessible(true);
+                combinedInner = CombinedModifier.class.getDeclaredField("inner");
+                combinedInner.setAccessible(true);
+            }
+            return new Modifier[]{(Modifier) combinedOuter.get(combined), (Modifier) combinedInner.get(combined)};
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            android.util.Log.e("Glassworks", "Failed to read a combined modifier", e);
+            return null;
+        }
     }
 
     private static Modifier remember(Modifier wrapped) {
