@@ -1,5 +1,6 @@
 package app.glassworks.extension.tidal.pill;
 
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -15,22 +16,25 @@ import app.glassworks.extension.tidal.settings.GlassworksSettings;
 
 /**
  * Draws glass shapes: a soft shadow, the blurred content behind them, a tint, and an edge.
- * Used by the pills in TIDAL's bar and by the preview on the settings page.
+ * Used by every glass surface Glassworks adds: the pills in TIDAL's bar, the preview on the
+ * settings page, and (without a blurred backdrop, see {@link #drawOverlay}) the round buttons on
+ * artist pages, so they all follow the same glass settings.
  * <p>
- * The "Liquid" glass style adds a sheen at the top, a rim that is brighter at the top and bottom,
- * and on Android 13+ bends the blurred content near the edges like a lens.
+ * The "Liquid" glass style has no outline: a soft glow and a faint diagonal highlight inside the
+ * edge, a light layer over the content, and on Android 13+ the blurred content bends near the
+ * edges like a lens.
  */
-final class GlassPainter {
+public final class GlassPainter {
 
     /** One rounded rectangle, in the canvas's coordinates. */
-    static final class Shape {
+    public static final class Shape {
         float left;
         float top;
         float right;
         float bottom;
         float radius;
 
-        void set(float left, float top, float right, float bottom, float radius) {
+        public void set(float left, float top, float right, float bottom, float radius) {
             this.left = left;
             this.top = top;
             this.right = right;
@@ -49,6 +53,13 @@ final class GlassPainter {
 
     /** Minimum tint opacity when no blur can be drawn, such as on a software canvas. */
     private static final int MIN_ALPHA_WITHOUT_BLUR = 0xF2;
+    /**
+     * Light layer of the liquid style over the blurred content (white at 6%): just enough to read
+     * as glass, so the tint keeps it dark and TIDAL's grey icons and text stay readable on it.
+     */
+    private static final int LIQUID_LIFT_COLOR = 0x0FFFFFFF;
+    /** Soft glow inside the liquid style's edge (white at 14%). */
+    private static final int LIQUID_GLOW_COLOR = 0x24FFFFFF;
     /** Hairline edge of the frosted style (white at 14%). */
     private static final int FROSTED_EDGE_COLOR = 0x24FFFFFF;
 
@@ -90,17 +101,30 @@ final class GlassPainter {
     private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint sheenPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The liquid rim's second highlight, from the bottom-right corner. */
+    private final Paint rimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The liquid glass's light layer over the blurred content. */
+    private final Paint liftPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The liquid glass's soft glow inside its edge. */
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RenderNode[] lensNodes = new RenderNode[2];
     private RuntimeShader lensShader;
 
     private float gradientTop = Float.NaN;
     private float gradientBottom = Float.NaN;
+    private float gradientLeft = Float.NaN;
+    private float gradientRight = Float.NaN;
 
-    GlassPainter(float density) {
+    public GlassPainter(float density) {
         this.density = density;
         tintPaint.setStyle(Paint.Style.FILL);
         sheenPaint.setStyle(Paint.Style.FILL);
         edgePaint.setStyle(Paint.Style.STROKE);
+        rimPaint.setStyle(Paint.Style.STROKE);
+        liftPaint.setStyle(Paint.Style.FILL);
+        liftPaint.setColor(LIQUID_LIFT_COLOR);
+        glowPaint.setStyle(Paint.Style.STROKE);
+        glowPaint.setColor(LIQUID_GLOW_COLOR);
         shadowPaint.setStyle(Paint.Style.FILL);
         shadowPaint.setColor(0xFF000000);
     }
@@ -124,6 +148,40 @@ final class GlassPainter {
         boolean blurred = backdrop != null && canvas.isHardwareAccelerated()
                 && drawBackdrop(canvas, shapes, count, backdrop, dx, dy, liquid);
 
+        drawSurface(canvas, shapes, count, tintRgb, liquid, blurred);
+    }
+
+    /**
+     * Draws glass with no blurred backdrop, over content that is drawn in the same place (such as
+     * a button on an artist photo): the same light layer, tint, sheen and edge as the pills, with
+     * the tint at its setting's strength so the content shows through.
+     */
+    public void drawOverlay(Canvas canvas, Shape[] shapes, int count, int tintRgb) {
+        path.reset();
+        for (int i = 0; i < count; i++) {
+            Shape s = shapes[i];
+            path.addRoundRect(s.left, s.top, s.right, s.bottom, s.radius, s.radius, Path.Direction.CW);
+        }
+        boolean liquid = GlassworksSettings.getGlassStyle() == GlassworksSettings.GLASS_LIQUID;
+        drawSurface(canvas, shapes, count, tintRgb, liquid, true);
+    }
+
+    /** The tint color of the glass: the chosen one, or the current artwork's. */
+    public static int currentTintRgb() {
+        return GlassworksSettings.getTintColorIndex() == GlassworksSettings.TINT_ALBUM_ART
+                ? ArtworkTint.currentRgb()
+                : GlassworksSettings.getTintRgb();
+    }
+
+    /** Light layer, tint, sheen and edge over {@link #path}. */
+    private void drawSurface(Canvas canvas, Shape[] shapes, int count, int tintRgb, boolean liquid,
+                             boolean blurred) {
+        if (liquid && blurred) {
+            // A faint light layer under the tint, so liquid glass reads as glass rather than a
+            // dark film over the content.
+            canvas.drawPath(path, liftPaint);
+        }
+
         int alpha = Math.round(GlassworksSettings.getTintPercent() * 2.55f);
         if (!blurred) {
             alpha = Math.max(alpha, MIN_ALPHA_WITHOUT_BLUR);
@@ -132,21 +190,45 @@ final class GlassPainter {
         canvas.drawPath(path, tintPaint);
 
         if (liquid) {
-            updateGradients(shapes[0].top, shapes[0].bottom);
+            updateGradients(shapes, count);
             canvas.drawPath(path, sheenPaint);
         }
 
         if (GlassworksSettings.isEdgeHighlightEnabled()) {
             if (liquid) {
-                updateGradients(shapes[0].top, shapes[0].bottom);
-                edgePaint.setStrokeWidth(1.2f * density);
+                drawLiquidEdge(canvas, shapes, count);
             } else {
                 edgePaint.setShader(null);
                 edgePaint.setColor(FROSTED_EDGE_COLOR);
                 edgePaint.setStrokeWidth(density);
                 gradientTop = Float.NaN;
+                canvas.drawPath(path, edgePaint);
             }
+        }
+    }
+
+    /**
+     * The liquid edge: no outline, only light inside the edge. A soft glow all round, as light
+     * gathers where the glass curves, and a faint highlight that catches the light diagonally
+     * (top-left and bottom-right). Both are clipped to the shape, so nothing is drawn outside it.
+     */
+    private void drawLiquidEdge(Canvas canvas, Shape[] shapes, int count) {
+        updateGradients(shapes, count);
+        int save = canvas.save();
+        try {
+            canvas.clipPath(path);
+            glowPaint.setStrokeWidth(5f * density);
+            if (glowPaint.getMaskFilter() == null) {
+                glowPaint.setMaskFilter(new BlurMaskFilter(3f * density, BlurMaskFilter.Blur.NORMAL));
+            }
+            canvas.drawPath(path, glowPaint);
+            // Inside the clip only the inner half of each stroke shows.
+            edgePaint.setStrokeWidth(2f * density);
             canvas.drawPath(path, edgePaint);
+            rimPaint.setStrokeWidth(2f * density);
+            canvas.drawPath(path, rimPaint);
+        } finally {
+            canvas.restoreToCount(save);
         }
     }
 
@@ -235,19 +317,42 @@ final class GlassPainter {
         }
     }
 
-    /** Sheen and rim gradients of the liquid style, for shapes spanning top to bottom. */
-    private void updateGradients(float top, float bottom) {
-        if (top == gradientTop && bottom == gradientBottom && edgePaint.getShader() != null) {
+    /**
+     * Sheen and rim gradients of the liquid style. The rim catches the light diagonally, like
+     * Apple's Liquid Glass: bright at the top-left, faint along the middle, and brighter again at
+     * the bottom-right. It spans all shapes, so a split tab bar reads as one piece of glass.
+     */
+    private void updateGradients(Shape[] shapes, int count) {
+        float left = shapes[0].left;
+        float top = shapes[0].top;
+        float right = shapes[0].right;
+        float bottom = shapes[0].bottom;
+        for (int i = 1; i < count; i++) {
+            left = Math.min(left, shapes[i].left);
+            right = Math.max(right, shapes[i].right);
+            top = Math.min(top, shapes[i].top);
+            bottom = Math.max(bottom, shapes[i].bottom);
+        }
+        if (top == gradientTop && bottom == gradientBottom && left == gradientLeft && right == gradientRight
+                && edgePaint.getShader() != null) {
             return;
         }
         gradientTop = top;
         gradientBottom = bottom;
+        gradientLeft = left;
+        gradientRight = right;
         float height = bottom - top;
-        sheenPaint.setShader(new LinearGradient(0f, top, 0f, top + height * 0.55f,
-                0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
+        sheenPaint.setShader(new LinearGradient(0f, top, 0f, top + height * 0.5f,
+                0x12FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         edgePaint.setColor(0xFFFFFFFF);
-        edgePaint.setShader(new LinearGradient(0f, top, 0f, bottom,
-                new int[]{0x99FFFFFF, 0x1AFFFFFF, 0x14FFFFFF, 0x4DFFFFFF},
-                new float[]{0f, 0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
+        // The diagonal runs over a square at each end, so the corners light up the same way on
+        // short pills and long ones.
+        float reach = Math.min(right - left, height * 2f);
+        edgePaint.setShader(new LinearGradient(left, top, left + reach, top + reach,
+                new int[]{0x59FFFFFF, 0x0DFFFFFF, 0x00FFFFFF},
+                new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+        rimPaint.setShader(new LinearGradient(right, bottom, right - reach, bottom - reach,
+                new int[]{0x3DFFFFFF, 0x0AFFFFFF, 0x00FFFFFF},
+                new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
     }
 }

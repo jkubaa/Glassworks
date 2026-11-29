@@ -69,6 +69,30 @@ final class ArtistColors {
         return version;
     }
 
+    /** The background of the artist page last themed (ARGB), or null if it has none. */
+    private static volatile Integer pageBackground;
+
+    /**
+     * The background color of the artist page, for its glass. Reading this in a draw subscribes
+     * the drawing to color updates, so the glass is redrawn when the photo's color is ready.
+     */
+    static Integer pageBackground() {
+        version().getIntValue();
+        return pageBackground;
+    }
+
+    /** Remembers the background of the page colors the page is themed with. */
+    private static Object themed(Object colors) {
+        try {
+            Field[] fields = colors != null ? fields(colors.getClass()) : null;
+            Object background = fields != null ? fields[0].get(colors) : null;
+            pageBackground = background instanceof Integer ? (Integer) background : null;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            pageBackground = null;
+        }
+        return colors;
+    }
+
     /** Called when the header composes, with its photo URL and its colors object. */
     static void onHeader(String cover, Object colors) {
         lastCover = cover;
@@ -89,13 +113,14 @@ final class ArtistColors {
      */
     static Object pageColors(Object colors) {
         if (colors == null) {
+            pageBackground = null;
             return null;
         }
         version().getIntValue();
         try {
             Field[] fields = fields(colors.getClass());
             if (fields == null || fields[0].get(colors) != null || fields[1].get(colors) != null) {
-                return colors;
+                return themed(colors);
             }
             String cover;
             synchronized (COVERS) {
@@ -106,12 +131,12 @@ final class ArtistColors {
             }
             Integer color = cover != null ? COLORS.get(cover) : null;
             if (color == null) {
-                return colors;
+                return themed(colors);
             }
-            return colorsConstructor.newInstance(0xFF000000 | color, null);
+            return themed(colorsConstructor.newInstance(0xFF000000 | color, null));
         } catch (ReflectiveOperationException | RuntimeException e) {
             Log.e(TAG, "Failed to color the artist page", e);
-            return colors;
+            return themed(colors);
         }
     }
 

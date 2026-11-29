@@ -1,9 +1,6 @@
 package app.glassworks.extension.tidal.artist;
 
 import android.graphics.Canvas;
-import android.graphics.LinearGradient;
-import android.graphics.Paint;
-import android.graphics.Shader;
 
 import androidx.compose.ui.Modifier;
 import androidx.compose.ui.geometry.Rect;
@@ -14,55 +11,55 @@ import androidx.compose.ui.node.DelegatableNodeKt;
 import androidx.compose.ui.node.DelegatableNode_androidKt;
 import androidx.compose.ui.node.DrawModifierNode;
 
+import app.glassworks.extension.tidal.pill.GlassPainter;
+
 /**
- * Draws a light glass circle behind the content it modifies: a faint white fill, a sheen across
- * the top and a rim that is brighter at the top and bottom, in the same style as the liquid glass
- * pills. Monochrome, so it suits TIDAL's black and white buttons. It does not blur what is behind
- * it, since these buttons sit on the artist photo inside the page being drawn.
+ * Draws a glass capsule (a circle when square) behind the content it modifies, with the same painter and settings as the
+ * navigation bar's pills (glass style, tint color and strength, edge), so the artist page's
+ * buttons match the bar, but tinted with the page's color (see {@link #tintRgb}). The buttons sit on the artist photo inside the page being drawn, so there
+ * is no blurred backdrop: the glass is drawn over the photo (see {@link GlassPainter#drawOverlay}).
  */
 final class GlassCircleNode extends Modifier.Node implements DrawModifierNode {
 
-    private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint sheen = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private float density = 1f;
-    private float gradientSize = -1f;
-
-    GlassCircleNode() {
-        fill.setStyle(Paint.Style.FILL);
-        fill.setColor(0x24FFFFFF);
-        sheen.setStyle(Paint.Style.FILL);
-        rim.setStyle(Paint.Style.STROKE);
-    }
+    private final GlassPainter.Shape[] shapes = {new GlassPainter.Shape()};
+    private GlassPainter painter;
 
     @Override
     public void onAttach() {
-        density = DelegatableNode_androidKt.requireView(this).getResources().getDisplayMetrics().density;
+        float density = DelegatableNode_androidKt.requireView(this).getResources().getDisplayMetrics().density;
+        painter = new GlassPainter(density);
+    }
+
+    /** How much of the page color the glass keeps: a little darker than the page, in its hue. */
+    private static final float PAGE_TINT_SHADE = 0.8f;
+
+    /**
+     * The glass tint: the artist page's background color, slightly darker, so the glass takes the
+     * color behind it instead of the bar's tint (graphite by default) turning it grey. Pages
+     * without a color of their own or from the photo use the bar's tint.
+     */
+    private static int tintRgb() {
+        Integer page = ArtistColors.pageBackground();
+        if (page == null) {
+            return GlassPainter.currentTintRgb();
+        }
+        int r = Math.round(((page >> 16) & 0xFF) * PAGE_TINT_SHADE);
+        int g = Math.round(((page >> 8) & 0xFF) * PAGE_TINT_SHADE);
+        int b = Math.round((page & 0xFF) * PAGE_TINT_SHADE);
+        return (r << 16) | (g << 8) | b;
     }
 
     @Override
     public void draw(ContentDrawScope scope) {
         LayoutCoordinates coordinates = DelegatableNodeKt.requireLayoutCoordinates(this);
         Rect bounds = coordinates.localBoundingBoxOf(coordinates, false);
-        float size = Math.min(bounds.getWidth(), bounds.getHeight());
-        if (size > 0f) {
+        float width = bounds.getWidth();
+        float height = bounds.getHeight();
+        if (painter != null && width > 0f && height > 0f) {
             Canvas canvas = AndroidCanvas_androidKt.getNativeCanvas(scope.getDrawContext().getCanvas());
-            float cx = bounds.getWidth() / 2f;
-            float cy = bounds.getHeight() / 2f;
-            float radius = size / 2f;
-            float top = cy - radius;
-            if (size != gradientSize) {
-                gradientSize = size;
-                sheen.setShader(new LinearGradient(0f, top, 0f, top + size * 0.55f,
-                        0x2EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
-                rim.setShader(new LinearGradient(0f, top, 0f, top + size,
-                        new int[]{0xA6FFFFFF, 0x1FFFFFFF, 0x1AFFFFFF, 0x59FFFFFF},
-                        new float[]{0f, 0.35f, 0.65f, 1f}, Shader.TileMode.CLAMP));
-                rim.setStrokeWidth(1.2f * density);
-            }
-            canvas.drawCircle(cx, cy, radius, fill);
-            canvas.drawCircle(cx, cy, radius, sheen);
-            canvas.drawCircle(cx, cy, radius - rim.getStrokeWidth() / 2f, rim);
+            // A capsule over the whole bounds: a circle for the round buttons, a pill for the tabs.
+            shapes[0].set(0f, 0f, width, height, Math.min(width, height) / 2f);
+            painter.drawOverlay(canvas, shapes, 1, tintRgb());
         }
         scope.drawContent();
     }

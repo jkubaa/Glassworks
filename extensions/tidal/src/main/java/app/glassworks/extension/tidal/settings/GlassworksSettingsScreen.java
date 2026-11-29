@@ -363,8 +363,8 @@ final class GlassworksSettingsScreen {
                     index -> GlassworksSettings.putInt(GlassworksSettings.KEY_GLASS_STYLE, index),
                     pills);
             note(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-                    ? "Liquid adds a sheen and a brighter rim, and bends the content near the edges like a lens."
-                    : "Liquid adds a sheen and a brighter rim. Bending the content needs Android 13 or newer.");
+                    ? "Liquid glows softly at its edges instead of an outline, and bends the content there like a lens."
+                    : "Liquid glows softly at its edges instead of an outline. Bending the content needs Android 13 or newer.");
 
             choiceRow("Tint color", GlassworksSettings.TINT_COLOR_NAMES,
                     GlassworksSettings::getTintColorIndex,
