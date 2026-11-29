@@ -319,21 +319,59 @@ public final class GlassworksSettings {
         }
     }
 
-    /** Resets only the navigation bar settings, leaving other categories untouched. */
-    static void resetNavigationBar() {
+    // region Appearance presets
+
+    /** The Glassworks look: the recommended appearance. */
+    public static final int LOOK_GLASSWORKS = 0;
+    /** TIDAL's own bar, as if the navigation bar styling were off. */
+    public static final int LOOK_TIDAL = 1;
+
+    /**
+     * Sets every appearance setting to one look. Which tabs are shown and their order are kept,
+     * as are settings outside the appearance (Last.fm, the app name and icon).
+     * <p>
+     * KEEP {@link #LOOK_GLASSWORKS} UP TO DATE: whenever a styling setting is added or the
+     * recommended look changes, set its value here.
+     */
+    static void applyLook(int look) {
         SharedPreferences prefs = preferences;
         version++;
-        if (prefs != null) {
-            SharedPreferences.Editor editor = prefs.edit();
-            for (String key : NAVIGATION_BAR_KEYS) {
+        if (prefs == null) {
+            return;
+        }
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String key : NAVIGATION_BAR_KEYS) {
+            if (!KEY_TAB_ORDER.equals(key)) {
                 editor.remove(key);
             }
-            for (String tab : TAB_NAMES) {
-                editor.remove(KEY_HIDDEN_TAB_PREFIX + tab);
-            }
-            editor.apply();
         }
+        if (look == LOOK_TIDAL) {
+            editor.putBoolean(KEY_PILL_BAR, false)
+                    .putBoolean(KEY_SINGLE_PILL, false);
+        } else {
+            editor.putBoolean(KEY_PILL_BAR, true)
+                    .putBoolean(KEY_SINGLE_PILL, false)
+                    .putInt(KEY_GLASS_STYLE, GLASS_LIQUID)
+                    .putInt(KEY_TINT_COLOR, 0)
+                    .putInt(KEY_TINT_PERCENT, 55)
+                    .putInt(KEY_BLUR_DP, 24)
+                    .putInt(KEY_SATURATION_PERCENT, 160)
+                    .putInt(KEY_SHADOW_PERCENT, 25)
+                    .putBoolean(KEY_EDGE_HIGHLIGHT, true)
+                    .putInt(KEY_PILL_GAP_DP, 10)
+                    .putInt(KEY_ROUNDNESS_PERCENT, 100)
+                    .putInt(KEY_SIDE_MARGIN_DP, 12)
+                    .putInt(KEY_LIFT_DP, 0)
+                    .putBoolean(KEY_COMPACT_MINI_PLAYER, true)
+                    .putBoolean(KEY_PLAY_BUTTON_CIRCLE, false)
+                    .putInt(KEY_ARTWORK_SHAPE, ARTWORK_ROUNDED)
+                    .putString(KEY_SEPARATE_TAB, "")
+                    .putBoolean(KEY_COLLAPSE_ON_SCROLL, true);
+        }
+        editor.apply();
     }
+
+    // endregion
 
     public static boolean getBoolean(String key, boolean defaultValue) {
         SharedPreferences prefs = preferences;

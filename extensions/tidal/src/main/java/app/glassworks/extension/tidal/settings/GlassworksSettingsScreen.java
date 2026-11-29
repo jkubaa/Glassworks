@@ -181,6 +181,50 @@ final class GlassworksSettingsScreen {
             }, () -> openPage("Last.fm", GlassworksSettingsScreen::buildLastFm));
         }
 
+        if (Features.navigationBar()) {
+            section("");
+            categoryRow("Reset appearance", null,
+                    () -> openPage("Reset appearance", GlassworksSettingsScreen::buildResetAppearance));
+        }
+    }
+
+    private void buildResetAppearance() {
+        restartOnChange = true;
+        section("Start from");
+
+        actionRow("Glassworks look",
+                "Recommended. Liquid glass pills that collapse as you scroll.",
+                () -> confirmLook(GlassworksSettings.LOOK_GLASSWORKS, "Glassworks look"), null);
+
+        actionRow("Original TIDAL look",
+                "TIDAL's own navigation bar, without Glassworks styling.",
+                () -> confirmLook(GlassworksSettings.LOOK_TIDAL, "Original TIDAL look"), null);
+
+        note("Your tabs and their order, Last.fm, and the app name and icon stay as they are. "
+                + "You can change everything again afterwards.");
+    }
+
+    private void confirmLook(int look, String name) {
+        LinearLayout form = new LinearLayout(activity);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(24), 0, dp(24), 0);
+        form.addView(text("Your appearance settings will be replaced. TIDAL restarts its screen to apply it.",
+                TidalStyle.TITLE_SP, TidalStyle.SECONDARY_TEXT));
+
+        Dialog confirm = panel("Switch to " + name + "?", form);
+        LinearLayout buttons = dialogButtons(form);
+        TextView cancel = dialogButton("Cancel", false);
+        TextView apply = dialogButton("Switch", true);
+        buttons.addView(cancel);
+        buttons.addView(apply);
+        cancel.setOnClickListener(v -> confirm.dismiss());
+        apply.setOnClickListener(v -> {
+            GlassworksSettings.applyLook(look);
+            changed = true;
+            confirm.dismiss();
+            refresh();
+        });
+        confirm.show();
     }
 
     private void buildGeneral() {
@@ -351,11 +395,8 @@ final class GlassworksSettingsScreen {
         note("The Upload tab only appears for accounts that have it. At least one tab is always shown.");
 
         section("");
-        actionRow("Reset to defaults", null, () -> {
-            GlassworksSettings.resetNavigationBar();
-            changed = true;
-            refresh();
-        }, null);
+        actionRow("Reset appearance", "Back to the Glassworks look or the original TIDAL look.",
+                () -> openPage("Reset appearance", GlassworksSettingsScreen::buildResetAppearance), null);
 
         footer("Glass changes apply right away. Changes to the layout and tabs apply when you leave Glassworks.");
         updateConditionalRows();
