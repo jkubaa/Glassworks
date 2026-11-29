@@ -161,7 +161,7 @@ final class GlassworksSettingsScreen {
 
     /** Main page: one row per category. Add a row here for each new patch area. */
     private void buildMain() {
-        if (Features.appBranding()) {
+        if (Features.appBranding() || Features.roundedArtwork()) {
             categoryRow("General", null, () -> openPage("General", GlassworksSettingsScreen::buildGeneral));
         }
 
@@ -185,7 +185,7 @@ final class GlassworksSettingsScreen {
             }, () -> openPage("Last.fm", GlassworksSettingsScreen::buildLastFm));
         }
 
-        if (Features.navigationBar() || Features.artistPage()) {
+        if (Features.navigationBar() || Features.artistPage() || Features.roundedArtwork()) {
             section("");
             categoryRow("Reset appearance", null,
                     () -> openPage("Reset appearance", GlassworksSettingsScreen::buildResetAppearance));
@@ -252,6 +252,19 @@ final class GlassworksSettingsScreen {
     }
 
     private void buildGeneral() {
+        if (Features.roundedArtwork()) {
+            restartOnChange = true;
+            section("Look");
+            switchRow("Rounded artwork",
+                    "Rounder corners on track, album and playlist covers, growing with their size.",
+                    GlassworksSettings::isRoundedArtwork,
+                    value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_ROUNDED_ARTWORK, value),
+                    null);
+        }
+
+        if (!Features.appBranding()) {
+            return;
+        }
         section("App");
 
         choiceRow("App name", AppBranding.NAME_LABELS,

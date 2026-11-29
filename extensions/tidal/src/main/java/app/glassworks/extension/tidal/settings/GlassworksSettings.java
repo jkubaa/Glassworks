@@ -28,6 +28,7 @@ public final class GlassworksSettings {
     public static final boolean DEFAULT_COLLAPSE_ON_SCROLL = true;
     public static final boolean DEFAULT_ARTIST_HEADER = true;
     public static final boolean DEFAULT_ARTIST_TABS = true;
+    public static final boolean DEFAULT_ROUNDED_ARTWORK = true;
     public static final int DEFAULT_LIFT_DP = 0;
     public static final int DEFAULT_TINT_COLOR = 0;
     public static final int DEFAULT_TINT_PERCENT = 55;
@@ -97,6 +98,7 @@ public final class GlassworksSettings {
     static final String KEY_COLLAPSE_ON_SCROLL = "collapse_on_scroll";
     static final String KEY_ARTIST_HEADER = "artist_header";
     static final String KEY_ARTIST_TABS = "artist_tabs";
+    static final String KEY_ROUNDED_ARTWORK = "rounded_artwork";
 
     private static final String[] NAVIGATION_BAR_KEYS = {
             KEY_PILL_BAR, KEY_SINGLE_PILL, KEY_PILL_GAP_DP, KEY_ROUNDNESS_PERCENT, KEY_SIDE_MARGIN_DP,
@@ -196,6 +198,11 @@ public final class GlassworksSettings {
      */
     public static boolean isArtistHeaderStyled() {
         return getBoolean(KEY_ARTIST_HEADER, DEFAULT_ARTIST_HEADER);
+    }
+
+    /** Whether track, album and playlist artwork has rounder corners. */
+    public static boolean isRoundedArtwork() {
+        return getBoolean(KEY_ROUNDED_ARTWORK, DEFAULT_ROUNDED_ARTWORK);
     }
 
     /** Whether artist pages show TIDAL's All, Music and About tabs. */
@@ -366,7 +373,8 @@ public final class GlassworksSettings {
             editor.putBoolean(KEY_PILL_BAR, false)
                     .putBoolean(KEY_SINGLE_PILL, false)
                     .putBoolean(KEY_ARTIST_HEADER, false)
-                    .putBoolean(KEY_ARTIST_TABS, true);
+                    .putBoolean(KEY_ARTIST_TABS, true)
+                    .putBoolean(KEY_ROUNDED_ARTWORK, false);
         } else {
             editor.putBoolean(KEY_PILL_BAR, true)
                     .putBoolean(KEY_SINGLE_PILL, false)
@@ -387,7 +395,8 @@ public final class GlassworksSettings {
                     .putString(KEY_SEPARATE_TAB, "")
                     .putBoolean(KEY_COLLAPSE_ON_SCROLL, true)
                     .putBoolean(KEY_ARTIST_HEADER, true)
-                    .putBoolean(KEY_ARTIST_TABS, false);
+                    .putBoolean(KEY_ARTIST_TABS, false)
+                    .putBoolean(KEY_ROUNDED_ARTWORK, true);
         }
         editor.apply();
     }
