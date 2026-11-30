@@ -57,6 +57,17 @@ final class FrostedPillNode extends Modifier.Node
         this.kind = kind;
     }
 
+    /** Redraws every pill now. Must be called on the main thread, such as from an animator. */
+    static void redrawAllNow() {
+        List<FrostedPillNode> nodes;
+        synchronized (NODES) {
+            nodes = new ArrayList<>(NODES);
+        }
+        for (FrostedPillNode node : nodes) {
+            node.redraw();
+        }
+    }
+
     /** Redraws every pill, such as after a settings change or a new artwork color. */
     static void invalidateAll() {
         MAIN.post(() -> {
@@ -77,6 +88,9 @@ final class FrostedPillNode extends Modifier.Node
         density = host.getResources().getDisplayMetrics().density;
         painter = new GlassPainter(density);
         NODES.add(this);
+        if (kind != FrostedPillElement.KIND_CARD) {
+            CollapseController.install(host);
+        }
     }
 
     @Override
@@ -120,6 +134,7 @@ final class FrostedPillNode extends Modifier.Node
             return;
         }
 
+        CollapseController.recordPill(kind, host, bounds.getLeft(), bounds.getTop(), width, height);
         int count = buildShapes(width, height);
 
         float dx = 0f;
@@ -156,11 +171,29 @@ final class FrostedPillNode extends Modifier.Node
             // Left pill for the other tabs, round pill on the right for the separate tab.
             float gap = TabBarHook.getSplitGapDp() * density;
             float circleLeft = width - height;
-            shapes[0].set(0f, 0f, circleLeft - gap, height, radius);
+            float left = collapsedWidth(circleLeft - gap, height);
+            shapes[0].set(0f, 0f, left, height, Math.min(radius, roundness * Math.min(left, height) / 2f));
             shapes[1].set(circleLeft, 0f, width, height, roundness * height / 2f);
             return 2;
         }
+        if (kind == FrostedPillElement.KIND_TAB_BAR) {
+            float left = collapsedWidth(width, height);
+            shapes[0].set(0f, 0f, left, height, Math.min(radius, roundness * Math.min(left, height) / 2f));
+            return 1;
+        }
         shapes[0].set(0f, 0f, width, height, radius);
         return 1;
+    }
+
+    /**
+     * Width of the tab bar's main shape: its full width while expanded, shrinking to a circle
+     * around the selected tab as the bar collapses (see {@link CollapseController}).
+     */
+    private static float collapsedWidth(float fullWidth, float height) {
+        float progress = CollapseController.progress();
+        if (progress <= 0f || fullWidth <= height) {
+            return fullWidth;
+        }
+        return fullWidth + (height - fullWidth) * progress;
     }
 }

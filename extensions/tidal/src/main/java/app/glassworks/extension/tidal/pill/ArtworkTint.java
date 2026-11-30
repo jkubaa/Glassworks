@@ -123,7 +123,7 @@ public final class ArtworkTint {
      * The most common colorful hue of the artwork, as a dark color for the tint. Grey artwork
      * gives a dark grey with a hint of its own tone.
      */
-    static int pickColor(Bitmap artwork) {
+    public static int pickColor(Bitmap artwork) {
         Bitmap software = artwork.getConfig() == Bitmap.Config.HARDWARE
                 ? artwork.copy(Bitmap.Config.ARGB_8888, false)
                 : artwork;

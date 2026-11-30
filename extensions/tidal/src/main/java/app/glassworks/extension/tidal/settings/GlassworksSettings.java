@@ -22,9 +22,13 @@ public final class GlassworksSettings {
     public static final boolean DEFAULT_SINGLE_PILL = false;
     public static final int DEFAULT_PILL_GAP_DP = 10;
     public static final int DEFAULT_ROUNDNESS_PERCENT = 100;
-    public static final int DEFAULT_SIDE_MARGIN_DP = 6;
+    public static final int DEFAULT_SIDE_MARGIN_DP = 12;
     public static final boolean DEFAULT_COMPACT_MINI_PLAYER = true;
     public static final boolean DEFAULT_PLAY_BUTTON_CIRCLE = false;
+    public static final boolean DEFAULT_COLLAPSE_ON_SCROLL = true;
+    public static final boolean DEFAULT_ARTIST_HEADER = true;
+    public static final boolean DEFAULT_ARTIST_TABS = true;
+    public static final boolean DEFAULT_ROUNDED_ARTWORK = true;
     public static final int DEFAULT_LIFT_DP = 0;
     public static final int DEFAULT_TINT_COLOR = 0;
     public static final int DEFAULT_TINT_PERCENT = 55;
@@ -91,12 +95,17 @@ public final class GlassworksSettings {
     static final String KEY_ARTWORK_SHAPE = "artwork_shape";
     static final String KEY_COMPACT_MINI_PLAYER = "compact_mini_player";
     static final String KEY_PLAY_BUTTON_CIRCLE = "play_button_circle";
+    static final String KEY_COLLAPSE_ON_SCROLL = "collapse_on_scroll";
+    static final String KEY_ARTIST_HEADER = "artist_header";
+    static final String KEY_ARTIST_TABS = "artist_tabs";
+    static final String KEY_ROUNDED_ARTWORK = "rounded_artwork";
 
     private static final String[] NAVIGATION_BAR_KEYS = {
             KEY_PILL_BAR, KEY_SINGLE_PILL, KEY_PILL_GAP_DP, KEY_ROUNDNESS_PERCENT, KEY_SIDE_MARGIN_DP,
             KEY_LIFT_DP, KEY_TINT_COLOR, KEY_TINT_PERCENT, KEY_BLUR_DP, KEY_SATURATION_PERCENT,
             KEY_EDGE_HIGHLIGHT, KEY_SEPARATE_TAB, KEY_TAB_ORDER, KEY_GLASS_STYLE, KEY_SHADOW_PERCENT,
             KEY_ARTWORK_SHAPE, KEY_COMPACT_MINI_PLAYER, KEY_PLAY_BUTTON_CIRCLE,
+            KEY_COLLAPSE_ON_SCROLL,
     };
 
     private static volatile SharedPreferences preferences;
@@ -173,6 +182,32 @@ public final class GlassworksSettings {
     /** Whether the mini player uses smaller artwork and padding, about 52dp tall instead of 64dp. */
     public static boolean isCompactMiniPlayer() {
         return getBoolean(KEY_COMPACT_MINI_PLAYER, DEFAULT_COMPACT_MINI_PLAYER);
+    }
+
+    /**
+     * Whether scrolling down collapses the two pills into one row: the selected tab in a circle,
+     * the mini player, and the separate tab. Scrolling up expands them again.
+     */
+    public static boolean isCollapseOnScroll() {
+        return isTwoPills() && getBoolean(KEY_COLLAPSE_ON_SCROLL, DEFAULT_COLLAPSE_ON_SCROLL);
+    }
+
+    /**
+     * Whether artist pages use the Glassworks header: the name and buttons centred, Play in the
+     * middle, and glass buttons.
+     */
+    public static boolean isArtistHeaderStyled() {
+        return getBoolean(KEY_ARTIST_HEADER, DEFAULT_ARTIST_HEADER);
+    }
+
+    /** Whether track, album and playlist artwork has rounder corners. */
+    public static boolean isRoundedArtwork() {
+        return getBoolean(KEY_ROUNDED_ARTWORK, DEFAULT_ROUNDED_ARTWORK);
+    }
+
+    /** Whether artist pages show TIDAL's All, Music and About tabs. */
+    public static boolean isArtistTabsShown() {
+        return getBoolean(KEY_ARTIST_TABS, DEFAULT_ARTIST_TABS);
     }
 
     /** Whether the mini player's play/pause button keeps TIDAL's white circle. */
@@ -308,21 +343,65 @@ public final class GlassworksSettings {
         }
     }
 
-    /** Resets only the navigation bar settings, leaving other categories untouched. */
-    static void resetNavigationBar() {
+    // region Appearance presets
+
+    /** The Glassworks look: the recommended appearance. */
+    public static final int LOOK_GLASSWORKS = 0;
+    /** TIDAL's own bar, as if the navigation bar styling were off. */
+    public static final int LOOK_TIDAL = 1;
+
+    /**
+     * Sets every appearance setting to one look. Which tabs are shown and their order are kept,
+     * as are settings outside the appearance (Last.fm, the app name and icon).
+     * <p>
+     * KEEP {@link #LOOK_GLASSWORKS} UP TO DATE: whenever a styling setting is added or the
+     * recommended look changes, set its value here.
+     */
+    static void applyLook(int look) {
         SharedPreferences prefs = preferences;
         version++;
-        if (prefs != null) {
-            SharedPreferences.Editor editor = prefs.edit();
-            for (String key : NAVIGATION_BAR_KEYS) {
+        if (prefs == null) {
+            return;
+        }
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String key : NAVIGATION_BAR_KEYS) {
+            if (!KEY_TAB_ORDER.equals(key)) {
                 editor.remove(key);
             }
-            for (String tab : TAB_NAMES) {
-                editor.remove(KEY_HIDDEN_TAB_PREFIX + tab);
-            }
-            editor.apply();
         }
+        if (look == LOOK_TIDAL) {
+            editor.putBoolean(KEY_PILL_BAR, false)
+                    .putBoolean(KEY_SINGLE_PILL, false)
+                    .putBoolean(KEY_ARTIST_HEADER, false)
+                    .putBoolean(KEY_ARTIST_TABS, true)
+                    .putBoolean(KEY_ROUNDED_ARTWORK, false);
+        } else {
+            editor.putBoolean(KEY_PILL_BAR, true)
+                    .putBoolean(KEY_SINGLE_PILL, false)
+                    .putInt(KEY_GLASS_STYLE, GLASS_LIQUID)
+                    .putInt(KEY_TINT_COLOR, 0)
+                    .putInt(KEY_TINT_PERCENT, 35)
+                    .putInt(KEY_BLUR_DP, 16)
+                    .putInt(KEY_SATURATION_PERCENT, 180)
+                    .putInt(KEY_SHADOW_PERCENT, 25)
+                    .putBoolean(KEY_EDGE_HIGHLIGHT, true)
+                    .putInt(KEY_PILL_GAP_DP, 10)
+                    .putInt(KEY_ROUNDNESS_PERCENT, 100)
+                    .putInt(KEY_SIDE_MARGIN_DP, 12)
+                    .putInt(KEY_LIFT_DP, 0)
+                    .putBoolean(KEY_COMPACT_MINI_PLAYER, true)
+                    .putBoolean(KEY_PLAY_BUTTON_CIRCLE, false)
+                    .putInt(KEY_ARTWORK_SHAPE, ARTWORK_ROUNDED)
+                    .putString(KEY_SEPARATE_TAB, "")
+                    .putBoolean(KEY_COLLAPSE_ON_SCROLL, true)
+                    .putBoolean(KEY_ARTIST_HEADER, true)
+                    .putBoolean(KEY_ARTIST_TABS, false)
+                    .putBoolean(KEY_ROUNDED_ARTWORK, true);
+        }
+        editor.apply();
     }
+
+    // endregion
 
     public static boolean getBoolean(String key, boolean defaultValue) {
         SharedPreferences prefs = preferences;

@@ -21,6 +21,16 @@ public final class Features {
         return false;
     }
 
+    /** Replaced by the "Artist pages" patch. */
+    public static boolean artistPage() {
+        return false;
+    }
+
+    /** Replaced by the "Rounded artwork" patch. */
+    public static boolean roundedArtwork() {
+        return false;
+    }
+
     /** Replaced by the "App name and icon" patch. */
     public static boolean appBranding() {
         return false;

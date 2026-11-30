@@ -161,12 +161,16 @@ final class GlassworksSettingsScreen {
 
     /** Main page: one row per category. Add a row here for each new patch area. */
     private void buildMain() {
-        if (Features.appBranding()) {
+        if (Features.appBranding() || Features.roundedArtwork()) {
             categoryRow("General", null, () -> openPage("General", GlassworksSettingsScreen::buildGeneral));
         }
 
         if (Features.navigationBar()) {
             categoryRow("Navigation bar", null, () -> openPage("Navigation bar", GlassworksSettingsScreen::buildNavigationBar));
+        }
+
+        if (Features.artistPage()) {
+            categoryRow("Artist pages", null, () -> openPage("Artist pages", GlassworksSettingsScreen::buildArtistPages));
         }
 
         if (Features.lastFm()) {
@@ -181,9 +185,86 @@ final class GlassworksSettingsScreen {
             }, () -> openPage("Last.fm", GlassworksSettingsScreen::buildLastFm));
         }
 
+        if (Features.navigationBar() || Features.artistPage() || Features.roundedArtwork()) {
+            section("");
+            categoryRow("Reset appearance", null,
+                    () -> openPage("Reset appearance", GlassworksSettingsScreen::buildResetAppearance));
+        }
+    }
+
+    private void buildArtistPages() {
+        restartOnChange = true;
+        section("Header");
+
+        switchRow("Glassworks header",
+                "Centres the name, buttons and tabs, with Play in the middle, glass buttons and the tabs as chips. "
+                        + "Artists without a page color of their own get one from their photo.",
+                GlassworksSettings::isArtistHeaderStyled,
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_ARTIST_HEADER, value),
+                null);
+
+        switchRow("Show tabs",
+                "TIDAL's All, Music and About tabs. Without them the page shows everything.",
+                GlassworksSettings::isArtistTabsShown,
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_ARTIST_TABS, value),
+                null);
+
+        footer("Changes apply when you leave Glassworks.");
+    }
+
+    private void buildResetAppearance() {
+        restartOnChange = true;
+        section("Start from");
+
+        actionRow("Glassworks look",
+                "Recommended. Liquid glass pills that collapse as you scroll, and centred artist pages.",
+                () -> confirmLook(GlassworksSettings.LOOK_GLASSWORKS, "Glassworks look"), null);
+
+        actionRow("Original TIDAL look",
+                "TIDAL's own navigation bar and artist pages, without Glassworks styling.",
+                () -> confirmLook(GlassworksSettings.LOOK_TIDAL, "Original TIDAL look"), null);
+
+        note("Your tabs and their order, Last.fm, and the app name and icon stay as they are. "
+                + "You can change everything again afterwards.");
+    }
+
+    private void confirmLook(int look, String name) {
+        LinearLayout form = new LinearLayout(activity);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(24), 0, dp(24), 0);
+        form.addView(text("Your appearance settings will be replaced. TIDAL restarts its screen to apply it.",
+                TidalStyle.TITLE_SP, TidalStyle.SECONDARY_TEXT));
+
+        Dialog confirm = panel("Switch to " + name + "?", form);
+        LinearLayout buttons = dialogButtons(form);
+        TextView cancel = dialogButton("Cancel", false);
+        TextView apply = dialogButton("Switch", true);
+        buttons.addView(cancel);
+        buttons.addView(apply);
+        cancel.setOnClickListener(v -> confirm.dismiss());
+        apply.setOnClickListener(v -> {
+            GlassworksSettings.applyLook(look);
+            changed = true;
+            confirm.dismiss();
+            refresh();
+        });
+        confirm.show();
     }
 
     private void buildGeneral() {
+        if (Features.roundedArtwork()) {
+            restartOnChange = true;
+            section("Look");
+            switchRow("Rounded artwork",
+                    "Rounder corners on track, album and playlist covers, growing with their size.",
+                    GlassworksSettings::isRoundedArtwork,
+                    value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_ROUNDED_ARTWORK, value),
+                    null);
+        }
+
+        if (!Features.appBranding()) {
+            return;
+        }
         section("App");
 
         choiceRow("App name", AppBranding.NAME_LABELS,
@@ -233,6 +314,14 @@ final class GlassworksSettingsScreen {
                 value -> GlassworksSettings.putInt(GlassworksSettings.KEY_PILL_GAP_DP, value),
                 twoPills);
 
+        switchRow("Collapse on scroll",
+                "Scrolling down shrinks the tabs to the selected one and moves the mini player "
+                        + "between it and the separate tab. Scrolling up brings them back.",
+                () -> GlassworksSettings.getBoolean(GlassworksSettings.KEY_COLLAPSE_ON_SCROLL,
+                        GlassworksSettings.DEFAULT_COLLAPSE_ON_SCROLL),
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_COLLAPSE_ON_SCROLL, value),
+                twoPills);
+
         section("Shape and size");
 
         sliderRow("Corner roundness", "%", 0, 100,
@@ -274,8 +363,8 @@ final class GlassworksSettingsScreen {
                     index -> GlassworksSettings.putInt(GlassworksSettings.KEY_GLASS_STYLE, index),
                     pills);
             note(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
-                    ? "Liquid adds a sheen and a brighter rim, and bends the content near the edges like a lens."
-                    : "Liquid adds a sheen and a brighter rim. Bending the content needs Android 13 or newer.");
+                    ? "Liquid glows softly at its edges instead of an outline, and bends the content there like a lens."
+                    : "Liquid glows softly at its edges instead of an outline. Bending the content needs Android 13 or newer.");
 
             choiceRow("Tint color", GlassworksSettings.TINT_COLOR_NAMES,
                     GlassworksSettings::getTintColorIndex,
@@ -343,11 +432,8 @@ final class GlassworksSettingsScreen {
         note("The Upload tab only appears for accounts that have it. At least one tab is always shown.");
 
         section("");
-        actionRow("Reset to defaults", null, () -> {
-            GlassworksSettings.resetNavigationBar();
-            changed = true;
-            refresh();
-        }, null);
+        actionRow("Reset appearance", "Back to the Glassworks look or the original TIDAL look.",
+                () -> openPage("Reset appearance", GlassworksSettingsScreen::buildResetAppearance), null);
 
         footer("Glass changes apply right away. Changes to the layout and tabs apply when you leave Glassworks.");
         updateConditionalRows();
