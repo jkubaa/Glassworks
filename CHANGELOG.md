@@ -1,3 +1,13 @@
+## [1.0.0-dev.7](https://github.com/jkubaa/Glassworks/compare/v1.0.0-dev.6...v1.0.0-dev.7) (2026-11-30)
+
+### ✨ New Features
+
+* **Artist pages:** Centred header with glass buttons, chip tabs and a page color from the photo ([7cc0e58](https://github.com/jkubaa/Glassworks/commit/7cc0e58729dc19a505ae824a3b2cc0ef45315352))
+* **Pill navigation bar:** Collapse into one row as you scroll ([c772ec1](https://github.com/jkubaa/Glassworks/commit/c772ec107301d7a1ba1751e4a3947eb98c9b3ca1))
+* **Pill navigation bar:** Liquid glass glows softly at its edges instead of an outline ([606e580](https://github.com/jkubaa/Glassworks/commit/606e580f0a142d0196a39149029ee785dbfe4896))
+* **Rounded artwork:** Rounder corners on track, album and playlist covers ([1f2c8d4](https://github.com/jkubaa/Glassworks/commit/1f2c8d4677f7f3f8806ff2271f0856f51dba3f24))
+* **Settings:** Reset appearance to the Glassworks look or the original TIDAL look ([96461d7](https://github.com/jkubaa/Glassworks/commit/96461d70bcb9c61359792e07769c98cf6d03503f))
+
 ## [1.0.0-dev.6](https://github.com/jkubaa/Glassworks/compare/v1.0.0-dev.5...v1.0.0-dev.6) (2026-11-28)
 
 ### ✨ New Features
