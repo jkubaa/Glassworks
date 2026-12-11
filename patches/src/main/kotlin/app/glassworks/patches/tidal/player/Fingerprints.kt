@@ -106,3 +106,26 @@ internal object NowPlayingFeatureFingerprint : Fingerprint(
     returnType = "Z",
     parameters = listOf(),
 )
+
+/** Material's bottom sheet dialog being shown: TIDAL's speaker sheet and context menu are ones. */
+internal val BottomSheetAttachedFingerprint = Fingerprint(
+    definingClass = "Lcom/google/android/material/bottomsheet/BottomSheetDialog;",
+    name = "onAttachedToWindow",
+    returnType = "V",
+)
+
+/**
+ * The play queue's onViewCreated: the only one that names its feature flags client, listens to its
+ * tabs and attaches an item touch helper (to drag tracks) to its list. (The playlist editor's does
+ * all but the tabs.)
+ */
+internal val PlayQueueViewCreatedFingerprint = Fingerprint(
+    name = "onViewCreated",
+    returnType = "V",
+    filters = listOf(
+        methodCall(name = "addOnTabSelectedListener"),
+        methodCall(name = "attachToRecyclerView"),
+        // Its null check throws, so it sits at the end of the method.
+        string("featureFlagsClient"),
+    ),
+)

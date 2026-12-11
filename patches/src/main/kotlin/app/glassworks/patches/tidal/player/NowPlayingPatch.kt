@@ -50,6 +50,20 @@ val nowPlayingPatch = bytecodePatch(
     execute {
         NowPlayingFeatureFingerprint.method.returnEarly(true)
 
+        // The play queue, in the player's look: given its root view on entry (the register is
+        // reused later), it restyles once its views are set up.
+        PlayQueueViewCreatedFingerprint.method.addInstructions(
+            0,
+            "invoke-static/range { p1 .. p1 }, Lapp/glassworks/extension/tidal/player/QueueScreen;->created(Landroid/view/View;)V",
+        )
+
+        // The speaker sheet and the player's context menu, in the player's look, once their
+        // views are in place.
+        BottomSheetAttachedFingerprint.method.addInstructions(
+            0,
+            "invoke-static { p0 }, Lapp/glassworks/extension/tidal/player/PlayerSheets;->attached(Landroid/app/Dialog;)V",
+        )
+
         // Background: its color (2nd parameter, a long) for the glass tint, and a glow over the
         // filled-color background. The rotating blurred artwork is left as TIDAL draws it.
         PlayerBackgroundFingerprint.method.apply {
