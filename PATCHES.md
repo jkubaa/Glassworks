@@ -1,6 +1,6 @@
 # Patches
 
-> Generated from `patches-list.json` — **v1.0.0** (`main`) · **5 patches** across **1 app** · back to [README](README.md)
+> Generated from `patches-list.json` — **v1.1.0-dev.1** (`dev`) · **6 patches** across **1 app** · back to [README](README.md)
 
 ---
 
@@ -13,6 +13,7 @@
 | **App name and icon** | Lets you rename TIDAL to Glassworks or TIDAL Glassworks and pick an inverted, aurora or frosted app icon, in Settings &gt; Glassworks &gt; General. |
 | **Artist pages** | Restyles artist pages: the name and buttons centred, Play in the middle with glass Follow and Share buttons, a page color from the artist photo, and the All, Music and About tabs as centred chips. Change it in Settings &gt; Glassworks &gt; Artist pages. |
 | **Last.fm scrobbling** | Scrobbles the tracks you play to Last.fm and shows what is playing on your profile. Log in with your Last.fm account in Settings &gt; Glassworks &gt; Last.fm. |
+| **Now playing** | Restyles the now playing screen: the artwork color glows from the top and fades into black, the round buttons lose their fills, the artist, times and secondary icons take a pale shade of the artwork color, the artwork fills the top of the screen, the bottom is one row of Lyrics, cast, queue and more, and the scrubber grows as you drag it. Change it in Settings &gt; Glassworks &gt; Now playing. |
 | **Pill navigation bar** | Replaces the bottom bar with floating glass pills for the mini player and the tabs, with the screen content blurred behind them, collapsing into one row as you scroll. Style them in Settings &gt; Glassworks: frosted or liquid glass, one or two pills, their shape, size and tint (including one from the album art), a compact mini player, and hidden, reordered or separate tabs. |
 | **Rounded artwork** | Gives track, album and playlist covers rounder corners that grow with their size. Turn it off in Settings &gt; Glassworks &gt; General. |
 

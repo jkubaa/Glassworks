@@ -1,3 +1,11 @@
+## [1.1.0-dev.1](https://github.com/jkubaa/Glassworks/compare/v1.0.0...v1.1.0-dev.1) (2026-12-11)
+
+### ✨ New Features
+
+* **Now playing:** Lyrics in the player's look ([48c6c92](https://github.com/jkubaa/Glassworks/commit/48c6c9245146060c2290a14237ad8a82a78d862a))
+* **Now playing:** Redesigned player with full-bleed artwork and tinted controls ([41313b2](https://github.com/jkubaa/Glassworks/commit/41313b24afa0d52d7e316ef1b80d94fdd5206d0f))
+* **Now playing:** Speaker sheet, more menu and play queue in the player's look ([85a467e](https://github.com/jkubaa/Glassworks/commit/85a467e46be847cc6a92990b1fb4d275cd630136))
+
 ## 1.0.0 (2026-11-30)
 
 ### ✨ New Features
