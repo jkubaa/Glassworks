@@ -57,6 +57,46 @@ val nowPlayingPatch = bytecodePatch(
             "invoke-static/range { p1 .. p1 }, Lapp/glassworks/extension/tidal/player/QueueScreen;->created(Landroid/view/View;)V",
         )
 
+        // The synced lyrics: the lines other than the current one in the artwork's tint. The
+        // Lyrics composable passes both colors, as longs, to the synced lines' composable.
+        LyricsFingerprint.method.apply {
+            val synced = invokeIndices { reference ->
+                reference.definingClass == definingClass && reference.returnType == "V" &&
+                    reference.parameterTypes.count { it.toString() == "J" } == 2
+            }.map { (getInstruction(it) as ReferenceInstruction).reference as MethodReference }.distinct()
+            if (synced.size != 1) throw PatchException("Expected 1 synced lyrics composable, found ${synced.size}")
+            val target = synced.single()
+            val method = LyricsFingerprint.classDef.methods.first {
+                it.name == target.name && it.parameterTypes.map { type -> type.toString() } == target.parameterTypes.map { type -> type.toString() }
+            }
+            // The register of the second long parameter: parameters fill the last registers.
+            val widths = target.parameterTypes.map { if (it.toString() == "J" || it.toString() == "D") 2 else 1 }
+            val second = target.parameterTypes.withIndex().filter { it.value.toString() == "J" }[1].index
+            val register = method.implementation!!.registerCount - widths.sum() + widths.take(second).sum()
+            method.addInstructions(
+                0,
+                """
+                    invoke-static/range { v$register .. v${register + 1} }, $HOOK->lyricsOtherLines(J)J
+                    move-result-wide v$register
+                """,
+            )
+
+            // Its bottom fade, as tall as its bottom padding: taller, so the lines are gone
+            // before they reach the bottom row. Only the fade reads it; the list keeps the padding.
+            val bottoms = invokeIndices { it.name.startsWith("calculateBottomPadding") }
+            if (bottoms.isEmpty()) throw PatchException("No bottom padding read in the lyrics")
+            bottoms.asReversed().forEach { index ->
+                val result = getInstruction<OneRegisterInstruction>(index + 1).registerA
+                addInstructions(
+                    index + 2,
+                    """
+                        invoke-static/range { v$result .. v$result }, $HOOK->lyricsFade(F)F
+                        move-result v$result
+                    """,
+                )
+            }
+        }
+
         // The speaker sheet and the player's context menu, in the player's look, once their
         // views are in place.
         BottomSheetAttachedFingerprint.method.addInstructions(

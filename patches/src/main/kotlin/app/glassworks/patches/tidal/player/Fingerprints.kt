@@ -49,6 +49,9 @@ internal val ToggleButtonFingerprints = listOf(
 /** The "Playing from" label in the bottom icon row. */
 internal val SourceLabelFingerprint = playerComposable("SourceLabel", "SourceLabel")
 
+/** The lyrics: synced lines (the current one white, the others in a grey passed as a long) or plain text. */
+internal val LyricsFingerprint = playerComposable("Lyrics", "Lyrics")
+
 /** The Lyrics button in the top row: a Market text button, secondary, or primary while selected. */
 internal val LyricsButtonFingerprint = playerComposable("LyricsButton", "LyricsButton")
 

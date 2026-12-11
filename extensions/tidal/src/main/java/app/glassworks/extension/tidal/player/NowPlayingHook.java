@@ -137,6 +137,25 @@ public final class NowPlayingHook {
         return ((long) argb & 0xFFFFFFFFL) << 32;
     }
 
+    /** The synced lyrics other than the current line (TIDAL's 30% grey): the artwork's pale tint. */
+    private static final int LYRICS_OTHER_ALPHA = 0x73;
+
+    public static long lyricsOtherLines(long color) {
+        if (!styled()) {
+            return color;
+        }
+        int argb = (LYRICS_OTHER_ALPHA << 24) | (paleRgb() & 0xFFFFFF);
+        return ((long) argb & 0xFFFFFFFFL) << 32;
+    }
+
+    /** How much taller the lyrics' bottom fade is, in dp. */
+    private static final float LYRICS_FADE_EXTRA_DP = 180f;
+
+    /** The height of the lyrics' bottom fade (their bottom padding, in dp): taller. */
+    public static float lyricsFade(float bottom) {
+        return styled() ? bottom + LYRICS_FADE_EXTRA_DP : bottom;
+    }
+
     // endregion
 
     // region Round buttons
