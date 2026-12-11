@@ -31,6 +31,11 @@ public final class Features {
         return false;
     }
 
+    /** Replaced by the "Now playing" patch. */
+    public static boolean nowPlaying() {
+        return false;
+    }
+
     /** Replaced by the "App name and icon" patch. */
     public static boolean appBranding() {
         return false;

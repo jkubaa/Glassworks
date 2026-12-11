@@ -173,6 +173,10 @@ final class GlassworksSettingsScreen {
             categoryRow("Artist pages", null, () -> openPage("Artist pages", GlassworksSettingsScreen::buildArtistPages));
         }
 
+        if (Features.nowPlaying()) {
+            categoryRow("Now playing", null, () -> openPage("Now playing", GlassworksSettingsScreen::buildNowPlaying));
+        }
+
         if (Features.lastFm()) {
             categoryRow("Last.fm", () -> {
                 if (!LastFmSettings.isLoggedIn()) {
@@ -185,7 +189,8 @@ final class GlassworksSettingsScreen {
             }, () -> openPage("Last.fm", GlassworksSettingsScreen::buildLastFm));
         }
 
-        if (Features.navigationBar() || Features.artistPage() || Features.roundedArtwork()) {
+        if (Features.navigationBar() || Features.artistPage() || Features.roundedArtwork()
+                || Features.nowPlaying()) {
             section("");
             categoryRow("Reset appearance", null,
                     () -> openPage("Reset appearance", GlassworksSettingsScreen::buildResetAppearance));
@@ -212,16 +217,37 @@ final class GlassworksSettingsScreen {
         footer("Changes apply when you leave Glassworks.");
     }
 
+    private void buildNowPlaying() {
+        restartOnChange = true;
+        section("Player");
+
+        switchRow("Glassworks player",
+                "The artwork color glows from the top and fades into black. The buttons lose their fills, "
+                        + "and the artist, times and secondary icons take a pale shade of the artwork color. "
+                        + "The scrubber grows as you drag it.",
+                GlassworksSettings::isNowPlayingGlass,
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_NOW_PLAYING_GLASS, value),
+                null);
+
+        switchRow("Full-bleed artwork",
+                "The artwork fills the top of the screen. The bottom becomes one row of Lyrics, cast, queue and more (share is in the more menu), and Playing from moves to the top right corner. Needs the Glassworks player.",
+                GlassworksSettings::isNowPlayingFullBleed,
+                value -> GlassworksSettings.putBoolean(GlassworksSettings.KEY_NOW_PLAYING_FULL_BLEED, value),
+                null);
+
+        footer("Changes apply when you leave Glassworks.");
+    }
+
     private void buildResetAppearance() {
         restartOnChange = true;
         section("Start from");
 
         actionRow("Glassworks look",
-                "Recommended. Liquid glass pills that collapse as you scroll, and centred artist pages.",
+                "Recommended. Liquid glass pills that collapse as you scroll, centred artist pages and a calmer player.",
                 () -> confirmLook(GlassworksSettings.LOOK_GLASSWORKS, "Glassworks look"), null);
 
         actionRow("Original TIDAL look",
-                "TIDAL's own navigation bar and artist pages, without Glassworks styling.",
+                "TIDAL's own navigation bar, artist pages and player, without Glassworks styling.",
                 () -> confirmLook(GlassworksSettings.LOOK_TIDAL, "Original TIDAL look"), null);
 
         note("Your tabs and their order, Last.fm, and the app name and icon stay as they are. "

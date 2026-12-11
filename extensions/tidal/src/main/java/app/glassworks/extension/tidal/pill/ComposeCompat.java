@@ -16,7 +16,7 @@ import java.util.Map;
  * Methods are looked up once and cached. If a lookup fails, the modifier is returned unchanged
  * instead of crashing the app.
  */
-final class ComposeCompat {
+public final class ComposeCompat {
 
     private static final String TAG = "Glassworks";
 
@@ -57,7 +57,7 @@ final class ComposeCompat {
     }
 
     /** {@code modifier.padding(start, top, end, bottom)}, all in dp. */
-    static Modifier padding(Modifier modifier, float startDp, float topDp, float endDp, float bottomDp) {
+    public static Modifier padding(Modifier modifier, float startDp, float topDp, float endDp, float bottomDp) {
         if (startDp <= 0f && topDp <= 0f && endDp <= 0f && bottomDp <= 0f) {
             return modifier;
         }
